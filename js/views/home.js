@@ -1,4 +1,12 @@
 import { downloadFile, elementFrom, showToast } from '../dom.js';
+import {
+  backUpToDrive,
+  backUpToDriveInBackground,
+  connectDriveBackup,
+  disconnectDriveBackup,
+  driveBackupIsOffered,
+  driveBackupState,
+} from '../drive-backup.js';
 import { durationOf, isOngoing, medicationSummary, painLevelLabel } from '../entry.js';
 import { escapeHtml, formatDateAndTime, formatDuration, formatRelativeDayAndTime, toDateInputValue } from '../format.js';
 import { askToAllowReminders, remindAboutOngoing, reminderPermission } from '../reminders.js';
@@ -45,6 +53,59 @@ function reminderSettings() {
   return status ? `<section><h2>Reminders</h2>${status}</section>` : '';
 }
 
+function driveBackupStatus(state) {
+  return [
+    `Every change is saved to Google Drive (${state.email}).`,
+    state.lastBackupAt ? `Last saved ${formatRelativeDayAndTime(new Date(state.lastBackupAt))}.` : '',
+    state.hasChangesToBackUp ? 'Your latest changes are not in Drive yet.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function driveBackupSettings() {
+  if (!driveBackupIsOffered()) return '';
+  const state = driveBackupState();
+  if (!state) {
+    return `<p class="hint">Have every change saved to your Google Drive automatically.</p>
+      <button type="button" class="quiet" data-action="connect-drive">Back up to Google Drive</button>`;
+  }
+  return `<p class="hint">${escapeHtml(driveBackupStatus(state))}</p>
+    <div class="chips">
+      ${state.hasChangesToBackUp ? '<button type="button" class="quiet" data-action="back-up-now">Back up now</button>' : ''}
+      <button type="button" class="quiet" data-action="disconnect-drive">Stop backing up to Drive</button>
+    </div>`;
+}
+
+async function connectDrive() {
+  try {
+    await connectDriveBackup();
+    showToast('Connected. Every change is now saved to your Google Drive.');
+  } catch {
+    showToast('Could not connect to Google Drive. Please try again.');
+  }
+}
+
+async function backUpNow() {
+  try {
+    await backUpToDrive();
+    showToast('Saved to Google Drive.');
+  } catch {
+    showToast('Could not reach Google Drive. Please try again.');
+  }
+}
+
+function disconnectDrive() {
+  disconnectDriveBackup();
+  showToast('Stopped. The backup file stays in your Drive.');
+}
+
+const DRIVE_ACTIONS = {
+  'connect-drive': connectDrive,
+  'back-up-now': backUpNow,
+  'disconnect-drive': disconnectDrive,
+};
+
 function saveBackupFile() {
   const name = `headache-log-backup-${toDateInputValue(new Date())}.json`;
   downloadFile(new File([store.backupAsJson()], name, { type: 'application/json' }));
@@ -54,6 +115,7 @@ async function restoreFrom(file, redraw) {
   try {
     const restoredCount = store.restoreBackup(await file.text());
     showToast(`Restored ${restoredCount} ${restoredCount === 1 ? 'headache' : 'headaches'}.`);
+    backUpToDriveInBackground();
     redraw();
   } catch {
     showToast('That file is not a Headache Log backup.');
@@ -82,7 +144,12 @@ export function showHome(screen) {
       ${reminderSettings()}
       <section>
         <h2>Backup</h2>
-        <p class="hint">Your log is kept only on this phone. Save a backup file now and then so it cannot be lost.</p>
+        ${driveBackupSettings()}
+        <p class="hint">${
+          driveBackupState()
+            ? 'You can also save a backup file yourself.'
+            : 'Your log is kept only on this phone. Save a backup file now and then so it cannot be lost.'
+        }</p>
         <div class="chips">
           <button type="button" class="quiet" data-action="save-backup">Save a backup file</button>
           <label class="quiet file-picker">Restore from a backup
@@ -96,6 +163,7 @@ export function showHome(screen) {
     const action = event.target.closest('[data-action]')?.dataset.action;
     if (action === 'save-backup') saveBackupFile();
     if (action === 'allow-reminders') allowReminders(redraw);
+    DRIVE_ACTIONS[action]?.();
   });
 
   view.addEventListener('change', (event) => {

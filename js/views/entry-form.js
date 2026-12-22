@@ -1,4 +1,5 @@
 import { elementFrom, goHome, markOnlyPressed, showToast } from '../dom.js';
+import { backUpToDriveInBackground } from '../drive-backup.js';
 import { newEntry } from '../entry.js';
 import { cycleDayOn, escapeHtml, toDateTimeInputValue } from '../format.js';
 import { PAIN_LEVELS } from '../options.js';
@@ -274,6 +275,7 @@ function save(form, original, mode) {
   if (form.elements.periodStart?.value) store.rememberPeriodStart(form.elements.periodStart.value);
   if (entry.endedAt) clearReminder(entry.id);
   else remindAboutOngoing(entry);
+  backUpToDriveInBackground();
   showToast(MODES[mode].savedMessage);
   goHome();
 }
@@ -282,6 +284,7 @@ function deleteAfterConfirming(entry) {
   if (!confirm('Delete this headache from the log?')) return;
   store.deleteEntry(entry.id);
   clearReminder(entry.id);
+  backUpToDriveInBackground();
   showToast('Deleted.');
   goHome();
 }

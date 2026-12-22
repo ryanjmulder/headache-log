@@ -33,10 +33,17 @@ function writeLog(log) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(log));
 }
 
+const changeListeners = [];
+
+export function onLogChanged(listener) {
+  changeListeners.push(listener);
+}
+
 function changeLog(change) {
   const log = readLog();
   change(log);
   writeLog(log);
+  changeListeners.forEach((listener) => listener());
 }
 
 const newestFirst = (first, second) => second.startedAt.localeCompare(first.startedAt);

@@ -181,6 +181,11 @@ button:disabled {
   margin: 4px 0 10px;
 }
 
+.chips + .hint,
+button + .hint {
+  margin-top: 18px;
+}
+
 .history {
   margin: 0;
   padding: 0;

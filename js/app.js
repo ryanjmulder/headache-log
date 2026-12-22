@@ -1,4 +1,6 @@
-import { askBrowserToKeepData } from './store.js';
+import { driveBackupIsOffered, noteChangesToBackUp, onDriveBackupStateChanged } from './drive-backup.js';
+import { loadGoogleSignIn } from './google-auth.js';
+import { askBrowserToKeepData, onLogChanged } from './store.js';
 import { showEntryForm } from './views/entry-form.js';
 import { showHome } from './views/home.js';
 import { showReport } from './views/report.js';
@@ -10,11 +12,29 @@ const ROUTES = {
   report: showReport,
 };
 
-function showCurrentRoute() {
+function currentRoute() {
   const [, name, id] = location.hash.split('/');
-  const show = ROUTES[name] ?? showHome;
+  return { show: ROUTES[name] ?? showHome, id };
+}
+
+function drawCurrentRoute() {
+  const { show, id } = currentRoute();
   show(document.getElementById('screen'), id);
+}
+
+function showCurrentRoute() {
+  drawCurrentRoute();
   window.scrollTo(0, 0);
+}
+
+function redrawHomeIfShowing() {
+  if (currentRoute().show === showHome) drawCurrentRoute();
+}
+
+function setUpDriveBackup() {
+  onLogChanged(noteChangesToBackUp);
+  onDriveBackupStateChanged(redrawHomeIfShowing);
+  loadGoogleSignIn().catch(() => {});
 }
 
 function followRoutesSentByServiceWorker() {
@@ -26,6 +46,7 @@ function followRoutesSentByServiceWorker() {
 window.addEventListener('hashchange', showCurrentRoute);
 showCurrentRoute();
 askBrowserToKeepData();
+if (driveBackupIsOffered()) setUpDriveBackup();
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');

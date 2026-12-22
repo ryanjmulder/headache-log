@@ -1,4 +1,4 @@
-const CACHE_NAME = 'headache-log-v1';
+const CACHE_NAME = 'headache-log-v2';
 
 const APP_FILES = [
   './',
@@ -7,9 +7,13 @@ const APP_FILES = [
   'icons/icon-192.png',
   'icons/badge-96.png',
   'js/app.js',
+  'js/config.js',
   'js/dom.js',
+  'js/drive-backup.js',
+  'js/drive.js',
   'js/entry.js',
   'js/format.js',
+  'js/google-auth.js',
   'js/options.js',
   'js/reminders.js',
   'js/report.js',
