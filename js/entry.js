@@ -1,3 +1,5 @@
+import { PAIN_LEVELS } from './options.js';
+
 const HELPED_WORDING = {
   yes: 'helped',
   somewhat: 'helped a little',
@@ -10,6 +12,7 @@ export function newEntry(now = new Date()) {
     startedAt: now.toISOString(),
     endedAt: null,
     locations: [],
+    painLevel: null,
     tookMedication: null,
     medications: [],
     medicationHelped: null,
@@ -18,6 +21,10 @@ export function newEntry(now = new Date()) {
     symptoms: [],
     notes: '',
   };
+}
+
+export function painLevelLabel(entry) {
+  return PAIN_LEVELS[entry.painLevel] ?? '';
 }
 
 export function isOngoing(entry) {

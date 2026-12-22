@@ -1,13 +1,21 @@
-import { downloadFile, elementFrom, showToast } from '../dom.js';
+import { downloadFile, elementFrom, markOnlyPressed, showToast } from '../dom.js';
 import { daysBefore, escapeHtml, toDateInputValue } from '../format.js';
 import { buildReport, reportAsCsv, reportAsText } from '../report.js';
 import * as store from '../store.js';
 
+const DEFAULT_RANGE_DAYS = 30;
+
 const QUICK_RANGES = [
-  ['Last 30 days', 30],
+  ['Last 30 days', DEFAULT_RANGE_DAYS],
   ['Last 3 months', 90],
   ['Last 6 months', 180],
+  ['Everything', 'all'],
 ];
+
+function quickRangeButton([label, days]) {
+  const pressed = days === DEFAULT_RANGE_DAYS;
+  return `<button type="button" class="quiet" data-days="${days}" aria-pressed="${pressed}">${label}</button>`;
+}
 
 function factList(facts) {
   return `<dl class="facts">
@@ -86,11 +94,10 @@ export function showReport(screen) {
       <fieldset class="no-print">
         <legend>Which dates?</legend>
         <div class="chips">
-          ${QUICK_RANGES.map(([label, days]) => `<button type="button" class="quiet" data-days="${days}">${label}</button>`).join('')}
-          <button type="button" class="quiet" data-days="all">Everything</button>
+          ${QUICK_RANGES.map(quickRangeButton).join('')}
         </div>
         <div class="date-range">
-          <label class="labelled-field">From <input type="date" name="from" value="${toDateInputValue(daysBefore(today, 30))}"></label>
+          <label class="labelled-field">From <input type="date" name="from" value="${toDateInputValue(daysBefore(today, DEFAULT_RANGE_DAYS))}"></label>
           <label class="labelled-field">To <input type="date" name="to" value="${toDateInputValue(today)}"></label>
         </div>
       </fieldset>
@@ -115,7 +122,12 @@ export function showReport(screen) {
     });
   };
 
-  view.addEventListener('change', refresh);
+  const quickRanges = view.querySelectorAll('[data-days]');
+
+  view.addEventListener('change', () => {
+    markOnlyPressed(quickRanges, null);
+    refresh();
+  });
 
   view.addEventListener('click', async (event) => {
     const range = event.target.closest('[data-days]');
@@ -123,6 +135,7 @@ export function showReport(screen) {
     if (range) {
       from.value = range.dataset.days === 'all' ? '' : toDateInputValue(daysBefore(today, Number(range.dataset.days)));
       to.value = toDateInputValue(today);
+      markOnlyPressed(quickRanges, range);
       refresh();
     }
     if (send) {

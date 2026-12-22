@@ -256,14 +256,16 @@ legend {
   user-select: none;
 }
 
-.chip input:checked + span {
+.chip input:checked + span,
+.quiet[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 600;
 }
 
-.chip input:checked + span::before {
+.chip input:checked + span::before,
+.quiet[aria-pressed='true']::before {
   content: '✓';
   margin-right: 8px;
 }

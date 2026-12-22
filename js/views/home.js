@@ -1,5 +1,5 @@
 import { downloadFile, elementFrom, showToast } from '../dom.js';
-import { durationOf, isOngoing, medicationSummary } from '../entry.js';
+import { durationOf, isOngoing, medicationSummary, painLevelLabel } from '../entry.js';
 import { escapeHtml, formatDateAndTime, formatDuration, formatRelativeDayAndTime, toDateInputValue } from '../format.js';
 import { askToAllowReminders, remindAboutOngoing, reminderPermission } from '../reminders.js';
 import * as store from '../store.js';
@@ -24,7 +24,7 @@ function ongoingCard(entry) {
 
 function historyItem(entry) {
   const length = isOngoing(entry) ? 'Still going' : `Lasted ${formatDuration(durationOf(entry))}`;
-  const details = [length, entry.locations.join(', '), medicationSummary(entry)].filter(Boolean);
+  const details = [length, painLevelLabel(entry), entry.locations.join(', '), medicationSummary(entry)].filter(Boolean);
   return `<li>
     <a class="history-item" href="#/edit/${entry.id}">
       <span class="history-date">${escapeHtml(formatDateAndTime(new Date(entry.startedAt)))}</span>

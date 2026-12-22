@@ -8,6 +8,10 @@ export function elementFrom(html) {
   return template.content.firstElementChild;
 }
 
+export function markOnlyPressed(buttons, pressedButton) {
+  buttons.forEach((button) => button.setAttribute('aria-pressed', String(button === pressedButton)));
+}
+
 export function goHome() {
   location.replace('#/');
 }

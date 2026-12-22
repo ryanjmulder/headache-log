@@ -1,5 +1,6 @@
-import { durationOf, isOngoing, medicationSummary } from './entry.js';
+import { durationOf, isOngoing, medicationSummary, painLevelLabel } from './entry.js';
 import { formatDate, formatDuration, formatTime, isSameDay, toDateInputValue } from './format.js';
+import { PAIN_LEVELS } from './options.js';
 
 const MINUTE_MS = 60_000;
 
@@ -10,6 +11,7 @@ const CSV_COLUMNS = [
   ['End time', (entry) => (entry.endedAt ? formatTime(new Date(entry.endedAt)) : '')],
   ['Duration (minutes)', (entry) => (entry.endedAt ? Math.round(durationOf(entry) / MINUTE_MS) : '')],
   ['Pain location', (entry) => entry.locations.join('; ')],
+  ['Pain level', painLevelLabel],
   ['Took medication', (entry) => ({ true: 'Yes', false: 'No' })[entry.tookMedication] ?? ''],
   ['Medication', (entry) => entry.medications.join('; ')],
   ['Medication helped', (entry) => ({ yes: 'Yes', somewhat: 'A little', no: 'No' })[entry.medicationHelped] ?? ''],
@@ -38,6 +40,14 @@ function countsByLabel(entries, group) {
     .join(', ');
 }
 
+function countsByPainLevel(entries) {
+  return Object.entries(PAIN_LEVELS)
+    .map(([level, label]) => [label, entries.filter((entry) => entry.painLevel === level).length])
+    .filter(([, count]) => count > 0)
+    .map(([label, count]) => `${label} (${count})`)
+    .join(', ');
+}
+
 function averageLength(entries) {
   const finished = entries.filter((entry) => !isOngoing(entry));
   if (finished.length === 0) return '';
@@ -62,6 +72,7 @@ function summaryFacts(entries) {
   return withoutEmptyFacts([
     ['Headaches', `${entries.length} (on ${distinctDays} different ${distinctDays === 1 ? 'day' : 'days'})`],
     ['Average length', averageLength(entries)],
+    ['Pain level', countsByPainLevel(entries)],
     ['Medication taken', `for ${medicated} of ${entries.length}`],
     ['Medication result', medicationResults(entries)],
     ['Pain location', countsByLabel(entries, 'locations')],
@@ -84,6 +95,7 @@ function entryFacts(entry) {
     ['Started', formatTime(new Date(entry.startedAt))],
     ['Ended', endDescription(entry)],
     ['Pain location', entry.locations.join(', ')],
+    ['Pain level', painLevelLabel(entry)],
     ['Medication', medicationSummary(entry)],
     ['Cycle day', entry.cycleDay],
     ['Possible causes', entry.causes.join(', ')],

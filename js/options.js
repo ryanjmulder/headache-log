@@ -21,3 +21,9 @@ export const BUILT_IN_OPTIONS = {
 };
 
 export const OPTION_GROUPS = Object.keys(BUILT_IN_OPTIONS);
+
+export const PAIN_LEVELS = {
+  mild: 'Mild',
+  medium: 'Medium',
+  severe: 'Severe',
+};

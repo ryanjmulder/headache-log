@@ -1,6 +1,7 @@
-import { elementFrom, goHome, showToast } from '../dom.js';
+import { elementFrom, goHome, markOnlyPressed, showToast } from '../dom.js';
 import { newEntry } from '../entry.js';
 import { cycleDayOn, escapeHtml, toDateTimeInputValue } from '../format.js';
+import { PAIN_LEVELS } from '../options.js';
 import { clearReminder, remindAboutOngoing } from '../reminders.js';
 import * as store from '../store.js';
 
@@ -20,7 +21,9 @@ const HELPED_CHOICES = [
   ['no', 'No'],
 ];
 
-const EVERY_SECTION = ['location', 'start', 'end', 'medication', 'cycle', 'causes', 'symptoms', 'notes'];
+const TIME_FIELDS = ['startedAt', 'endedAt'];
+
+const EVERY_SECTION = ['location', 'painLevel', 'start', 'end', 'medication', 'cycle', 'causes', 'symptoms', 'notes'];
 
 const MODES = {
   new: {
@@ -48,15 +51,21 @@ const SECTIONS = {
     render: (entry) => fieldset('Where is the pain?', optionChips('locations', entry.locations)),
     read: (form) => ({ locations: chosenOptions(form, 'locations') }),
   },
+  painLevel: {
+    render: (entry) =>
+      fieldset('How bad is it?', singleChoiceChips('painLevel', Object.entries(PAIN_LEVELS), entry.painLevel)),
+    read: (form) => ({ painLevel: new FormData(form).get('painLevel') }),
+  },
   start: {
-    render: (entry) => fieldset('When did it start?', timeField('startedAt', entry.startedAt)),
+    render: (entry, mode) =>
+      fieldset('When did it start?', timeField('startedAt', entry.startedAt, { isNow: mode === 'new' })),
     read: (form) => ({ startedAt: timeFrom(form, 'startedAt') }),
   },
   end: {
     render: (entry, mode) =>
       fieldset(
         'When did it go away?',
-        timeField('endedAt', entry.endedAt) +
+        timeField('endedAt', entry.endedAt, { isNow: mode === 'followUp' }) +
           (mode === 'edit' ? '<p class="hint">Leave this empty while the headache is still going.</p>' : ''),
       ),
     read: (form) => ({ endedAt: timeFrom(form, 'endedAt') }),
@@ -115,13 +124,14 @@ function singleChoiceChips(name, choices, chosen) {
   </div>`;
 }
 
-function timeField(name, isoTime) {
+function quickTimeButton(name, label, minutesAgo, pressed) {
+  return `<button type="button" class="quiet" data-sets-time="${name}" data-minutes-ago="${minutesAgo}" aria-pressed="${pressed}">${label}</button>`;
+}
+
+function timeField(name, isoTime, { isNow }) {
   const value = isoTime ? toDateTimeInputValue(new Date(isoTime)) : '';
   return `<div class="chips">
-      ${QUICK_TIMES.map(
-        ([label, minutesAgo]) =>
-          `<button type="button" class="quiet" data-sets-time="${name}" data-minutes-ago="${minutesAgo}">${label}</button>`,
-      ).join('')}
+      ${QUICK_TIMES.map(([label, minutesAgo]) => quickTimeButton(name, label, minutesAgo, isNow && minutesAgo === 0)).join('')}
     </div>
     <input type="datetime-local" name="${name}" value="${value}" aria-label="Date and time">`;
 }
@@ -222,10 +232,20 @@ function addEveryTypedOption(form) {
   form.querySelectorAll('[data-new-option]').forEach((input) => addTypedOption(form, input.dataset.newOption));
 }
 
+function quickTimeButtons(form, name) {
+  return form.querySelectorAll(`[data-sets-time="${name}"]`);
+}
+
 function setQuickTime(form, button) {
-  const field = form.elements[button.dataset.setsTime];
+  const name = button.dataset.setsTime;
+  const field = form.elements[name];
   field.value = toDateTimeInputValue(new Date(Date.now() - button.dataset.minutesAgo * MINUTE_MS));
   field.dispatchEvent(new Event('change', { bubbles: true }));
+  markOnlyPressed(quickTimeButtons(form, name), button);
+}
+
+function releaseQuickTimes(form, name) {
+  markOnlyPressed(quickTimeButtons(form, name), null);
 }
 
 function recountCycleDay(form) {
@@ -314,7 +334,9 @@ export function showEntryForm(screen, mode, id) {
   });
 
   form.addEventListener('change', (event) => {
-    if (['periodStart', 'startedAt'].includes(event.target.name)) recountCycleDay(form);
+    const { name } = event.target;
+    if (TIME_FIELDS.includes(name)) releaseQuickTimes(form, name);
+    if (['periodStart', 'startedAt'].includes(name)) recountCycleDay(form);
   });
 
   form.addEventListener('submit', (event) => {
